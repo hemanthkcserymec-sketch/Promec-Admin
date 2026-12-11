@@ -25,6 +25,51 @@ function parseEnvFile(filePath: string): EnvMap {
   return out;
 }
 
+function loadEnvs(): { envAmec: EnvMap; envGig: EnvMap } {
+  const localAmec = parseEnvFile(path.join(AMEC_DIR, '.env.local'));
+  const localGig = parseEnvFile(path.join(GIG_DIR, '.env.local'));
+
+  const envAmec: EnvMap = {
+    ...localAmec,
+    ...(process.env.AMEC_SUPABASE_URL
+      ? { NEXT_PUBLIC_SUPABASE_URL: process.env.AMEC_SUPABASE_URL }
+      : {}),
+    ...(process.env.AMEC_SUPABASE_SERVICE_ROLE_KEY
+      ? { SUPABASE_SERVICE_ROLE_KEY: process.env.AMEC_SUPABASE_SERVICE_ROLE_KEY }
+      : {}),
+    ...(process.env.DELHIVERY_API_TOKEN
+      ? { DELHIVERY_API_TOKEN: process.env.DELHIVERY_API_TOKEN }
+      : {}),
+    ...(process.env.RAZORPAY_KEY_ID
+      ? { RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID }
+      : {}),
+    ...(process.env.RAZORPAY_KEY_SECRET
+      ? { RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET }
+      : {}),
+  };
+
+  const envGig: EnvMap = {
+    ...localGig,
+    ...(process.env.GIG_SUPABASE_URL
+      ? { NEXT_PUBLIC_SUPABASE_URL: process.env.GIG_SUPABASE_URL }
+      : {}),
+    ...(process.env.GIG_SUPABASE_SERVICE_ROLE_KEY
+      ? { SUPABASE_SERVICE_ROLE_KEY: process.env.GIG_SUPABASE_SERVICE_ROLE_KEY }
+      : {}),
+    ...(process.env.DELHIVERY_API_TOKEN
+      ? { DELHIVERY_API_TOKEN: process.env.DELHIVERY_API_TOKEN }
+      : {}),
+    ...(process.env.RAZORPAY_KEY_ID
+      ? { RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID }
+      : {}),
+    ...(process.env.RAZORPAY_KEY_SECRET
+      ? { RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET }
+      : {}),
+  };
+
+  return { envAmec, envGig };
+}
+
 function formatDate(iso?: string | number | null): string {
   if (!iso) return '—';
   const d =
@@ -115,7 +160,6 @@ async function fetchDelhiveryBatch(
   );
   if (!clean.length || !token) return map;
 
-  // Query in chunks of 25
   for (let i = 0; i < clean.length; i += 25) {
     const chunk = clean.slice(i, i + 25);
     try {
@@ -214,8 +258,7 @@ function mapPaymentMode(orderRow: any): string {
 }
 
 export async function fetchAllLiveData() {
-  const envGig = parseEnvFile(path.join(GIG_DIR, '.env.local'));
-  const envAmec = parseEnvFile(path.join(AMEC_DIR, '.env.local'));
+  const { envAmec, envGig } = loadEnvs();
 
   const [
     amecOrdersRaw,
@@ -239,7 +282,6 @@ export async function fetchAllLiveData() {
     fetchRazorpayRefunds(envGig),
   ]);
 
-  // Deduplicate orders by id (exclude internal sequence_lock rows)
   const orderMap = new Map<string, { row: any; source: 'AMEC' | 'GIG' }>();
   for (const r of amecOrdersRaw) {
     if (r?.id && r.order_status !== 'sequence_lock') {
@@ -258,7 +300,6 @@ export async function fetchAllLiveData() {
       new Date(a.row.created_at || 0).getTime()
   );
 
-  // Batch fetch Delhivery statuses for confirmed/shipped orders with waybills
   const waybillsToTrack = allMergedRows
     .filter(({ row }) => row.order_status !== 'pending_payment')
     .map(({ row }) => row.fulfillment?.waybill)
@@ -270,7 +311,6 @@ export async function fetchAllLiveData() {
     delhiveryToken
   );
 
-  // Deduplicate disputes by id
   const disputeMap = new Map<string, { row: any; source: 'AMEC' | 'GIG' }>();
   for (const d of amecDisputesRaw) {
     if (d?.id) disputeMap.set(d.id, { row: d, source: 'AMEC' });
@@ -296,11 +336,13 @@ export async function fetchAllLiveData() {
       .map(({ row }) => row.order_id)
   );
 
-  // Map orders to UI format
   const orders = allMergedRows.map(({ row, source }) => {
     const rawOrder = row.raw_order || {};
     const cust = row.customer || rawOrder.customer || {};
-    const items = Array.isArray(row.items) && row.items.length ? row.items : rawOrder.items || [];
+    const items =
+      Array.isArray(row.items) && row.items.length
+        ? row.items
+        : rawOrder.items || [];
     const item0 = items[0] || {};
     const pricing = row.pricing || rawOrder.pricing || {};
     const payment = row.payment || rawOrder.payment || {};
@@ -420,22 +462,34 @@ export async function fetchAllLiveData() {
       total: formatINR(totalNum),
       totalNum,
       status,
-      deliveryAddress: addressParts.length ? addressParts.join(', ') : 'Unavailable',
+      deliveryAddress: addressParts.length
+        ? addressParts.join(', ')
+        : 'Unavailable',
       deliveryNote:
         status === 'Completed'
-          ? `Delivered ${formatShortDateTime(dlvPkg?.Status?.StatusDateTime || row.updated_at)}`
+          ? `Delivered ${formatShortDateTime(
+              dlvPkg?.Status?.StatusDateTime || row.updated_at
+            )}`
           : dlvStatusText
-          ? `Delhivery: ${dlvStatusText}${dlvPkg?.Destination ? ` · ${dlvPkg.Destination}` : ''}`
+          ? `Delhivery: ${dlvStatusText}${
+              dlvPkg?.Destination ? ` · ${dlvPkg.Destination}` : ''
+            }`
           : status === 'Cancelled'
-          ? `Cancelled ${formatDate(row.cancellation?.cancelledAt || row.updated_at)}`
+          ? `Cancelled ${formatDate(
+              row.cancellation?.cancelledAt || row.updated_at
+            )}`
           : 'Carrier handoff pending',
       carrier:
         fulfillment.courier ||
-        (waybill && waybill !== 'AUTO_GENERATED' ? 'Delhivery' : 'Assigned on dispatch'),
+        (waybill && waybill !== 'AUTO_GENERATED'
+          ? 'Delhivery'
+          : 'Assigned on dispatch'),
       trackingNumber: waybill || 'Label being prepared',
       paymentStatus,
       paymentMethod: payMode,
-      paymentDrawerLabel: payCaptured ? `Paid via ${payMode}` : `${payMode} (Pending)`,
+      paymentDrawerLabel: payCaptured
+        ? `Paid via ${payMode}`
+        : `${payMode} (Pending)`,
       refundStatus: row.refund ? row.refund.status || 'Processed' : 'None',
       razorpayPaymentId: payment.razorpayPaymentId || null,
       hasCancellation:
@@ -446,7 +500,6 @@ export async function fetchAllLiveData() {
     };
   });
 
-  // Map Cancellations from promec_disputes + cancelled orders
   const cancellationsMap = new Map<string, any>();
   for (const { row, source } of allDisputes) {
     const isCancel =
@@ -485,13 +538,14 @@ export async function fetchAllLiveData() {
           ? `${formatINR(Math.round(paidPaise / 100))} captured`
           : `${formatINR(totalInr)} (Pending capture)`,
       status: statusLabel,
-      submittedAt: `${source === 'AMEC' ? 'Retail portal' : 'GIG portal'} · ${formatShortDateTime(row.created_at)}`,
+      submittedAt: `${
+        source === 'AMEC' ? 'Retail portal' : 'GIG portal'
+      } · ${formatShortDateTime(row.created_at)}`,
       internalNote: row.resolution_notes || 'Visible to staff only',
     });
   }
   const cancellations = Array.from(cancellationsMap.values());
 
-  // Map Refunds from Razorpay refunds + orders with refund field
   const paymentIdToOrder = new Map<string, any>();
   for (const o of orders) {
     if (o.razorpayPaymentId) {
@@ -522,7 +576,6 @@ export async function fetchAllLiveData() {
   }
   const refunds = Array.from(refundMap.values());
 
-  // Map Claims & Replacements from non-cancellation promec_disputes
   const nonCancelDisputes = allDisputes.filter(
     ({ row }) =>
       !String(row.id).startsWith('PROMEC-CNC-') &&
@@ -550,15 +603,21 @@ export async function fetchAllLiveData() {
         : row.status === 'under_review'
         ? 'Info requested'
         : 'Awaiting review',
-    submittedAt: `${source === 'AMEC' ? 'Retail portal' : 'GIG portal'} · ${formatShortDateTime(row.created_at)}`,
+    submittedAt: `${
+      source === 'AMEC' ? 'Retail portal' : 'GIG portal'
+    } · ${formatShortDateTime(row.created_at)}`,
     internalNote: row.resolution_notes || 'Visible to staff only',
   }));
 
   const replacements = nonCancelDisputes
-    .filter(({ row }) => row.type === 'replacement' || row.preferred_resolution === 'replacement')
+    .filter(
+      ({ row }) =>
+        row.type === 'replacement' || row.preferred_resolution === 'replacement'
+    )
     .map(({ row, source }) => {
       const linkedOrder = orderMap.get(row.order_id)?.row;
-      const addr = row.customer?.shippingAddress || linkedOrder?.customer?.shippingAddress;
+      const addr =
+        row.customer?.shippingAddress || linkedOrder?.customer?.shippingAddress;
       return {
         id: row.id,
         source: source === 'AMEC' ? 'Retail (AMEC)' : 'GIG Workers',
@@ -572,14 +631,15 @@ export async function fetchAllLiveData() {
           ? `AWB ${row.replacement_waybill}`
           : 'Awaiting dispatch',
         status: row.replacement_waybill ? 'Dispatched' : 'Awaiting dispatch',
-        createdAt: `${source === 'AMEC' ? 'Retail portal' : 'GIG portal'} · ${formatShortDateTime(row.created_at)}`,
+        createdAt: `${
+          source === 'AMEC' ? 'Retail portal' : 'GIG portal'
+        } · ${formatShortDateTime(row.created_at)}`,
         deliveryAddress: addr || 'Address on the original order',
         trackingNumber: row.replacement_waybill || 'Optional until dispatched',
         internalNote: row.resolution_notes || 'Visible to staff only',
       };
     });
 
-  // Map Support Tickets + Warranty records to Warranty & Care Desk
   const ticketMap = new Map<string, { row: any; source: 'AMEC' | 'GIG' }>();
   for (const t of amecTicketsRaw) {
     if (t?.id) ticketMap.set(t.id, { row: t, source: 'AMEC' });
@@ -597,11 +657,14 @@ export async function fetchAllLiveData() {
     coverage: row.callback_requested ? 'Callback requested' : 'Active',
     linkedClaim: row.order_id || claims[0]?.id || '—',
     status: 'Coverage active' as const,
-    createdAt: `${source === 'AMEC' ? 'Retail care desk' : 'GIG care desk'} · ${formatShortDateTime(row.created_at)}`,
-    internalNote: `${row.category_label || 'Support'} · Phone ${formatPhone(row.customer_phone)}`,
+    createdAt: `${
+      source === 'AMEC' ? 'Retail care desk' : 'GIG care desk'
+    } · ${formatShortDateTime(row.created_at)}`,
+    internalNote: `${row.category_label || 'Support'} · Phone ${formatPhone(
+      row.customer_phone
+    )}`,
   }));
 
-  // Merge Customers from Supabase profiles, local profiles.json, and orders
   const amecLocalProfiles = readLocalProfiles(AMEC_DIR);
   const gigLocalProfiles = readLocalProfiles(GIG_DIR);
   const customerMap = new Map<string, any>();
@@ -614,7 +677,6 @@ export async function fetchAllLiveData() {
       city?: string;
       state?: string;
       updatedAt?: string;
-      source?: string;
     }
   ) => {
     const cleanPhone = String(phoneRaw || '').replace(/\D/g, '').slice(-10);
@@ -667,7 +729,6 @@ export async function fetchAllLiveData() {
       updatedAt: p.updatedAt,
     });
   }
-  // Walk orders oldest -> newest so firstAtIso captures earliest activity
   for (const { row } of [...allMergedRows].reverse()) {
     upsertCustomer(row.customer_phone || row.customer?.phone, {
       name: row.customer_name || row.customer?.fullName,
@@ -687,12 +748,15 @@ export async function fetchAllLiveData() {
     .map((c, idx) => ({
       ...c,
       isNewSignIn: idx < 10,
-      followUp: idx % 2 === 1 ? ('Contacted' as const) : ('Needs follow-up' as const),
+      followUp:
+        idx % 2 === 1 ? ('Contacted' as const) : ('Needs follow-up' as const),
     }));
 
-  // Compute live Sales Trend from non-pending orders (last 7 active dates)
   const activeOrders = orders.filter((o) => o.status !== 'Pending payment');
-  const revByDate = new Map<string, { label: string; revenue: number; ts: number }>();
+  const revByDate = new Map<
+    string,
+    { label: string; revenue: number; ts: number }
+  >();
   for (const o of activeOrders) {
     if (o.status === 'Cancelled' || o.paymentStatus !== 'Paid') continue;
     const d = new Date(o.createdAtIso);
@@ -715,12 +779,13 @@ export async function fetchAllLiveData() {
     .slice(-7)
     .map(({ label, revenue }) => ({ date: label, revenue }));
 
-  // Build live notifications from most recent active orders, cancellations, and claims
   const notifications = [
     ...activeOrders.slice(0, 2).map((o, idx) => ({
       id: `notif-ord-${o.id}`,
       group: 'unread' as const,
-      icon: (o.status === 'Completed' ? 'delivered' : 'order') as 'delivered' | 'order',
+      icon: (o.status === 'Completed' ? 'delivered' : 'order') as
+        | 'delivered'
+        | 'order',
       title: o.status === 'Completed' ? 'Order delivered' : 'Order confirmed',
       subtitle: `${o.id} · ${o.customer}`,
       time: formatShortDateTime(o.createdAtIso),
@@ -761,8 +826,12 @@ export async function fetchAllLiveData() {
     salesTrend,
     meta: {
       syncedAt: new Date().toISOString(),
-      amecOrdersCount: amecOrdersRaw.filter((o) => o.order_status !== 'sequence_lock').length,
-      gigOrdersCount: gigOrdersRaw.filter((o) => o.order_status !== 'sequence_lock').length,
+      amecOrdersCount: amecOrdersRaw.filter(
+        (o) => o.order_status !== 'sequence_lock'
+      ).length,
+      gigOrdersCount: gigOrdersRaw.filter(
+        (o) => o.order_status !== 'sequence_lock'
+      ).length,
       activeOrdersCount: activeOrders.length,
       pendingCheckoutsCount: orders.length - activeOrders.length,
     },
@@ -773,8 +842,7 @@ export async function updateDisputeInSupabase(
   disputeId: string,
   patch: Record<string, any>
 ): Promise<{ updated: boolean }> {
-  const envGig = parseEnvFile(path.join(GIG_DIR, '.env.local'));
-  const envAmec = parseEnvFile(path.join(AMEC_DIR, '.env.local'));
+  const { envAmec, envGig } = loadEnvs();
 
   let anyUpdated = false;
   for (const env of [envAmec, envGig]) {

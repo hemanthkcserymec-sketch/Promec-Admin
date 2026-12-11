@@ -139,10 +139,12 @@ export function App() {
     }
   };
 
+  const apiBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
+
   const loadLiveData = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const res = await fetch('/api/live-data', { cache: 'no-store' });
+      const res = await fetch(`${apiBase}/api/live-data`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       if (data?.success) applyLivePayload(data);
@@ -151,11 +153,11 @@ export function App() {
     } finally {
       setIsSyncing(false);
     }
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/live-data', { cache: 'no-store' })
+    fetch(`${apiBase}/api/live-data`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data?.success) applyLivePayload(data);
@@ -166,14 +168,14 @@ export function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [apiBase]);
 
   const persistDisputePatch = async (
     disputeId: string,
     patch: Record<string, unknown>
   ) => {
     try {
-      await fetch('/api/disputes/decision', {
+      await fetch(`${apiBase}/api/disputes/decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ disputeId, patch }),

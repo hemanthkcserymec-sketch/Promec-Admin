@@ -24,7 +24,7 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, any>> {
 }
 
 function registerLiveApi(middlewares: Connect.Server) {
-  middlewares.use('/api/live-data', async (_req, res: ServerResponse) => {
+  const handleLiveData = async (_req: IncomingMessage, res: ServerResponse) => {
     try {
       const payload = await fetchAllLiveData();
       res.statusCode = 200;
@@ -41,46 +41,46 @@ function registerLiveApi(middlewares: Connect.Server) {
         })
       );
     }
-  });
+  };
 
-  middlewares.use(
-    '/api/disputes/decision',
-    async (req: IncomingMessage, res: ServerResponse) => {
-      if (req.method !== 'POST') {
-        res.statusCode = 405;
-        res.end('Method not allowed');
+  const handleDecision = async (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method !== 'POST') {
+      res.statusCode = 405;
+      res.end('Method not allowed');
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const disputeId = String(body.disputeId || '');
+      if (!disputeId) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ success: false, error: 'Missing disputeId' }));
         return;
       }
-      try {
-        const body = await readJsonBody(req);
-        const disputeId = String(body.disputeId || '');
-        if (!disputeId) {
-          res.statusCode = 400;
-          res.end(JSON.stringify({ success: false, error: 'Missing disputeId' }));
-          return;
-        }
-        const result = await updateDisputeInSupabase(
-          disputeId,
-          body.patch || {}
-        );
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ success: true, ...result }));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(
-          JSON.stringify({
-            success: false,
-            error: err?.message || 'Update failed',
-          })
-        );
-      }
+      const result = await updateDisputeInSupabase(disputeId, body.patch || {});
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ success: true, ...result }));
+    } catch (err: any) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify({
+          success: false,
+          error: err?.message || 'Update failed',
+        })
+      );
     }
-  );
+  };
+
+  middlewares.use('/admin/api/live-data', handleLiveData);
+  middlewares.use('/api/live-data', handleLiveData);
+  middlewares.use('/admin/api/disputes/decision', handleDecision);
+  middlewares.use('/api/disputes/decision', handleDecision);
 }
 
 export default defineConfig({
+  base: '/admin/',
   plugins: [
     react(),
     tailwindcss(),

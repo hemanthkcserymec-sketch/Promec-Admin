@@ -1,6 +1,9 @@
 {
   "name": "promec-admin",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -22,7 +25,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
-    "typescript": "~7.0.2",
+    "typescript": "^5.9.3",
     "vite": "^8.4.0"
   }
 }
