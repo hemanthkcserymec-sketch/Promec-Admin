@@ -188,13 +188,13 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({
         <table className="w-full border-collapse text-left whitespace-nowrap">
           <thead>
             <tr className="border-b border-[#E5EAF0] bg-[#F4F6F9] text-[12px] font-medium text-[#475569]">
-              <th className="px-5 py-3 font-medium">Order ID</th>
-              <th className="px-5 py-3 font-medium">Customer</th>
-              <th className="px-5 py-3 font-medium">Product</th>
-              <th className="px-5 py-3 font-medium">Ordered on</th>
-              <th className="px-5 py-3 font-medium">Total</th>
-              <th className="px-4 py-3 font-medium xl:px-5">Status</th>
-              <th className="px-4 py-3 pr-5 text-right font-medium xl:px-5">
+              <th className="px-3.5 py-3 font-medium">Order ID</th>
+              <th className="px-3.5 py-3 font-medium">Customer</th>
+              <th className="px-3.5 py-3 font-medium">Product</th>
+              <th className="px-3.5 py-3 font-medium">Ordered on</th>
+              <th className="px-3.5 py-3 font-medium">Total</th>
+              <th className="px-3.5 py-3 font-medium">Status</th>
+              <th className="px-3.5 py-3 pr-4 text-right font-medium">
                 Action
               </th>
             </tr>
@@ -206,24 +206,39 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({
                 onClick={() => setDrawerOrder(order)}
                 className="transition-colors hover:bg-[#F8FAFC] cursor-pointer"
               >
-                <td className="px-5 py-4 font-semibold text-[#0F172A]">
-                  <div>{order.invoiceNumber || order.id}</div>
+                <td
+                  className="max-w-[175px] truncate px-3.5 py-3.5 font-semibold text-[#0F172A]"
+                  title={order.invoiceNumber || order.id}
+                >
+                  <div className="truncate">
+                    {order.invoiceNumber || order.id}
+                  </div>
                   {order.source && (
-                    <div className="text-[11px] font-normal text-[#64748B]">
+                    <div className="truncate text-[11px] font-normal text-[#64748B]">
                       {order.source}
                     </div>
                   )}
                 </td>
-                <td className="px-5 py-4 text-[#334155]">{order.customer}</td>
-                <td className="px-5 py-4 text-[#334155] max-w-[230px] truncate">
+                <td
+                  className="max-w-[135px] truncate px-3.5 py-3.5 text-[#334155]"
+                  title={order.customer}
+                >
+                  {order.customer}
+                </td>
+                <td
+                  className="max-w-[175px] truncate px-3.5 py-3.5 text-[#334155]"
+                  title={order.product}
+                >
                   {order.product}
                 </td>
-                <td className="px-5 py-4 text-[#334155]">{order.orderedOn}</td>
-                <td className="px-5 py-4 text-[#334155]">{order.total}</td>
-                <td className="px-4 py-4 xl:px-5">
+                <td className="px-3.5 py-3.5 text-[#334155]">
+                  {order.orderedOn}
+                </td>
+                <td className="px-3.5 py-3.5 text-[#334155]">{order.total}</td>
+                <td className="px-3.5 py-3.5">
                   <StatusBadge label={order.status} />
                 </td>
-                <td className="px-4 py-4 pr-5 text-right xl:px-5">
+                <td className="px-3.5 py-3.5 pr-4 text-right">
                   <ActionIconButton
                     onClick={(e) => {
                       e.stopPropagation();

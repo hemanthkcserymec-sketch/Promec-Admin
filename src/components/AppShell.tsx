@@ -173,7 +173,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="flex min-h-screen bg-white text-[#0F172A]">
       {/* Left Sidebar */}
-      <aside className="flex w-[224px] xl:w-[240px] shrink-0 flex-col justify-between border-r border-[#E6EAF0] bg-[#F3F5F8] px-4 py-5">
+      <aside className="sticky top-0 flex h-screen w-[224px] xl:w-[240px] shrink-0 flex-col justify-between overflow-y-auto border-r border-[#E6EAF0] bg-[#F3F5F8] px-4 py-4">
         <div>
           {/* Logo */}
           <button

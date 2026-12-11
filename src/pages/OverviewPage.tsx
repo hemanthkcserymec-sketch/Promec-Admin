@@ -419,7 +419,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       {/* Bottom Row: Recent orders & Recent requests */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Recent orders */}
-        <section className="rounded-xl border border-[#E5EAF0] bg-white p-5 lg:col-span-4">
+        <section className="min-w-0 rounded-xl border border-[#E5EAF0] bg-white p-5 lg:col-span-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[15px] font-semibold text-[#0F172A]">
               Recent orders
@@ -460,7 +460,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </section>
 
         {/* Recent requests */}
-        <section className="rounded-xl border border-[#E5EAF0] bg-white p-5 lg:col-span-8">
+        <section className="min-w-0 rounded-xl border border-[#E5EAF0] bg-white p-5 lg:col-span-8">
           <h2 className="mb-3 text-[15px] font-semibold text-[#0F172A]">
             Recent requests
           </h2>
@@ -469,11 +469,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <table className="w-full border-collapse text-left whitespace-nowrap">
               <thead>
                 <tr className="border-b border-[#E5EAF0] bg-[#F4F6F9] text-[12px] font-medium text-[#475569]">
-                  <th className="px-4 py-2.5 font-medium">Reference</th>
-                  <th className="px-4 py-2.5 font-medium">Customer</th>
-                  <th className="px-4 py-2.5 font-medium">Request type</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Action</th>
+                  <th className="px-3.5 py-2.5 font-medium">Reference</th>
+                  <th className="px-3.5 py-2.5 font-medium">Customer</th>
+                  <th className="px-3.5 py-2.5 font-medium">Request type</th>
+                  <th className="px-3.5 py-2.5 font-medium">Status</th>
+                  <th className="px-3.5 py-2.5 text-right font-medium">
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EAEEF3] text-[13px]">
@@ -482,17 +484,20 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     key={`${req.type}-${req.ref}`}
                     className="transition-colors hover:bg-[#F8FAFC]"
                   >
-                    <td className="px-4 py-3.5 font-semibold text-[#0F172A]">
+                    <td
+                      className="max-w-[155px] truncate px-3.5 py-3.5 font-semibold text-[#0F172A]"
+                      title={req.ref}
+                    >
                       {req.ref}
                     </td>
-                    <td className="px-4 py-3.5 text-[#334155]">
+                    <td className="max-w-[120px] truncate px-3.5 py-3.5 text-[#334155]">
                       {req.customer}
                     </td>
-                    <td className="px-4 py-3.5 text-[#334155]">{req.type}</td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3.5 py-3.5 text-[#334155]">{req.type}</td>
+                    <td className="px-3.5 py-3.5">
                       <StatusBadge label={req.status} />
                     </td>
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-3.5 py-3.5 text-right">
                       <ActionIconButton
                         onClick={() => onNavigate(req.target)}
                         ariaLabel={`Open ${req.ref}`}
